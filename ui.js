@@ -274,9 +274,9 @@ function renderQ3() {
           ['Mean, $10k–$5M', Fmt.usd(r.meanValid)],
         ]),
       })),
-      leftTitle: 'All rows',
-      rightTitle: '$10k to $5M',
-      showHeadings: false,
+      leftTitle: 'All rows (Rank)',
+      rightTitle: '$10k–$5M (Rank)',
+      showHeadings: true,
     });
   });
 }

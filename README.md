@@ -65,10 +65,10 @@ python3 scripts/answer_key.py           # print every answer with its inputs
   College building; each has its own `listing_id` and is kept.
 - **Medians**, not means, unless a question asks for the mean.
 
-## Coding agent
+## Coding agents
 
-Built with **OpenCode** running **DeepSeek V4.1 Flash** on the author's computer. Every step and
-the mistakes the agent made are recorded in [`AGENT_LOG.md`](AGENT_LOG.md).
+Built with **OpenCode** running **DeepSeek V4.1 Flash** and **Antigravity** running **Gemini 4 Hydrogen** on the author's computer. Every step and
+the mistakes the initial agent made are recorded in [`AGENT_LOG.md`](AGENT_LOG.md).
 
 ## Citation
 

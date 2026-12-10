@@ -5,11 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Explorer: College-Town Home Sales</title>
   <meta name="description" content="Filter 35,442 college-town home sales by campus, city, year, price, size, distance and home features. Map, comparison and sortable table.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6b5c'/%3E%3Cpath d='M8 17 16 9l8 8v7H8z' fill='%23f2c14e'/%3E%3C/svg%3E">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23635bff'/%3E%3Cstop offset='1' stop-color='%2300b894'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M8 17 16 9l8 8v7H8z' fill='%23ffffff'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -24,7 +25,6 @@
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="brand" href="index.html">
-        <span class="brand-mark" aria-hidden="true"></span>
         <span class="brand-text">College-Town<small>Home Sales</small></span>
       </a>
       <nav class="site-nav" aria-label="Primary">
@@ -279,16 +279,17 @@
 
   <footer class="site-footer">
     <div class="wrap footer-inner">
-      <p>Built from the college-town home sales dataset with OpenCode and DeepSeek V4.1 Flash.</p>
+      <p>Built from the college-town home sales dataset with OpenCode (DeepSeek V4.1 Flash) and Antigravity (Gemini 4 Hydrogen).</p>
       <p><a href="index.html">Read the analysis</a> &middot; <a href="https://github.com/bsalbilla06/college-town-home-sales">Code on GitHub</a></p>
     </div>
   </footer>
 
   
-  <script src="insights.js?v=3"></script>
-  <script src="charts.js?v=3"></script>
-  <script src="analysis.js?v=3"></script>
-  <script src="theme.js?v=3"></script>
-  <script src="explore.js?v=3"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="insights.js?v=5"></script>
+  <script src="charts.js?v=5"></script>
+  <script src="analysis.js?v=5"></script>
+  <script src="theme.js?v=5"></script>
+  <script src="explore.js?v=6"></script>
 </body>
 </html>

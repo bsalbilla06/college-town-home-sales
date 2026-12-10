@@ -378,14 +378,27 @@ function renderActiveFilters() {
 
 /* -------------------------------- map ------------------------------ */
 
-function renderMap(rows) {
+let LEAFLET_MAP = null;
+let LEAFLET_STATES = null;
+let LEAFLET_LAYER = null;
+
+function statePolyStyle() {
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  return {
+    fillColor: dark ? '#17233b' : '#ffffff',
+    fillOpacity: 1,
+    color: dark ? '#324363' : '#cbd5e1',
+    weight: 1,
+  };
+}
+
+function renderMap() {
   const holder = document.getElementById('map-holder');
-  holder.innerHTML = '';
+  if (!holder || typeof L === 'undefined') return;
 
   const campuses = STATE.model.meta.campuses;
   const byCity = Analysis.groupBy(STATE.model.data, (r) => r.city);
 
-  // Median centre per city, straight from the rows.
   const cities = STATE.model.meta.cities.map((city) => {
     const rs = byCity.get(city) || [];
     const campus = campuses.find((c) => c.name === rs[0]?.campus);
@@ -398,93 +411,113 @@ function renderMap(rows) {
     };
   }).filter((c) => Number.isFinite(c.lat));
 
-  const all = [...campuses.map((c) => ({ lat: c.lat, lon: c.lon })), ...cities];
-  const latMin = Math.min(...all.map((p) => p.lat)) - 0.6;
-  const latMax = Math.max(...all.map((p) => p.lat)) + 0.6;
-  const lonMin = Math.min(...all.map((p) => p.lon)) - 0.6;
-  const lonMax = Math.max(...all.map((p) => p.lon)) + 0.6;
+  if (!LEAFLET_MAP) {
+    holder.innerHTML = '';
+    LEAFLET_MAP = L.map(holder, {
+      scrollWheelZoom: false,
+      attributionControl: false,
+      minZoom: 3,
+      maxZoom: 12,
+    });
+    if (STATE.usStates) {
+      LEAFLET_STATES = L.geoJSON(STATE.usStates, {
+        style: statePolyStyle,
+        interactive: false,
+      }).addTo(LEAFLET_MAP);
+    }
+    LEAFLET_LAYER = L.layerGroup().addTo(LEAFLET_MAP);
 
-  const W = 760;
-  const H = 430;
-  const x = (lon) => ((lon - lonMin) / (lonMax - lonMin)) * W;
-  const y = (lat) => ((latMax - lat) / (latMax - latMin)) * H;
+    const bounds = L.latLngBounds([
+      ...campuses.map((c) => [c.lat, c.lon]),
+      ...cities.map((c) => [c.lat, c.lon]),
+    ]);
+    LEAFLET_MAP.fitBounds(bounds, { padding: [36, 36] });
 
-  const svg = Charts.el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': 'Map of campuses and cities' });
-  svg.classList.add('map-svg');
+    LEAFLET_MAP.on('click', () => {
+      if (STATE.filters.campus || STATE.filters.city) {
+        STATE.filters.campus = '';
+        STATE.filters.city = '';
+        setControlsFromState();
+        commit();
+      }
+    });
 
-  // A faint graticule so the map reads as a map.
-  for (let lon = Math.ceil(lonMin); lon <= lonMax; lon += 2) {
-    Charts.el('line', { x1: x(lon), y1: 0, x2: x(lon), y2: H, class: 'map-grid' }, svg);
+    new MutationObserver(() => {
+      if (LEAFLET_STATES) LEAFLET_STATES.setStyle(statePolyStyle());
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
-  for (let lat = Math.ceil(latMin); lat <= latMax; lat += 2) {
-    Charts.el('line', { x1: 0, y1: y(lat), x2: W, y2: y(lat), class: 'map-grid' }, svg);
-  }
 
-  // Links from each city to its campus.
+  LEAFLET_LAYER.clearLayers();
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  const accent = dark ? '#7a73ff' : '#635bff';
+  const sky = dark ? '#38bdf8' : '#0ea5e9';
+  const lineMuted = dark ? '#475569' : '#94a3b8';
+
   for (const c of cities) {
     if (!c.campus) continue;
-    Charts.el('line', {
-      x1: x(c.campus.lon), y1: y(c.campus.lat), x2: x(c.lon), y2: y(c.lat),
-      class: `map-link${STATE.filters.campus === c.campus.name ? ' is-active' : ''}`,
-    }, svg);
+    const isCampusActive = STATE.filters.campus === c.campus.name;
+    L.polyline([[c.campus.lat, c.campus.lon], [c.lat, c.lon]], {
+      color: isCampusActive ? accent : lineMuted,
+      weight: isCampusActive ? 2 : 1.2,
+      dashArray: isCampusActive ? null : '4 4',
+      opacity: isCampusActive ? 0.9 : 0.65,
+      interactive: false,
+    }).addTo(LEAFLET_LAYER);
   }
 
   const maxSales = Math.max(...cities.map((c) => c.sales));
-  const cityRadius = (s) => 3 + 9 * Math.sqrt(s / maxSales);
+  const cityRadius = (s) => 5 + 10 * Math.sqrt(s / maxSales);
 
   for (const c of cities) {
     const active = STATE.filters.city === c.city;
     const inCampus = STATE.filters.campus && c.campus && STATE.filters.campus === c.campus.name;
-    const g = Charts.el('g', { class: 'map-city', 'tabindex': 0, role: 'button' }, svg);
-    g.setAttribute('aria-label', `${c.city}, ${c.sales} sales. Click to filter to this city.`);
-    Charts.el('circle', {
-      cx: x(c.lon), cy: y(c.lat), r: cityRadius(c.sales),
-      class: `map-dot${active ? ' is-active' : ''}${inCampus ? ' is-in-campus' : ''}${STATE.filters.city && !active ? ' is-dim' : ''}`,
-    }, g);
-    const labelLeft = x(c.lon) > W - 120;
-    Charts.text(g, x(c.lon) + (labelLeft ? -cityRadius(c.sales) - 5 : cityRadius(c.sales) + 5), y(c.lat) + 4,
-      c.city.replace(/,.*/, ''), { class: 'map-label', 'text-anchor': labelLeft ? 'end' : 'start' });
-    Charts.bindTip(g, Charts.tipHTML(c.city, [['Sales', Fmt.int(c.sales)], ['Campus area', c.campus ? CAMPUS_SHORT(c.campus.name) : '—']]));
-    const pick = () => {
+    const dimmed = (STATE.filters.city && !active) || (STATE.filters.campus && !inCampus);
+
+    const marker = L.circleMarker([c.lat, c.lon], {
+      radius: cityRadius(c.sales),
+      color: active ? (dark ? '#ffffff' : '#0a2540') : '#ffffff',
+      weight: active ? 2.5 : 1.5,
+      fillColor: active || inCampus ? accent : sky,
+      fillOpacity: dimmed ? 0.25 : 0.85,
+    }).addTo(LEAFLET_LAYER);
+
+    marker.bindTooltip(
+      `<strong>${c.city}</strong><br>${Fmt.int(c.sales)} sales` +
+      (c.campus ? `<br>${CAMPUS_SHORT(c.campus.name)}` : ''),
+      { direction: 'top', offset: [0, -6] },
+    );
+
+    marker.on('click', (e) => {
+      L.DomEvent.stopPropagation(e);
       STATE.filters.city = active ? '' : c.city;
       STATE.filters.campus = '';
       setControlsFromState();
       commit();
-    };
-    g.addEventListener('click', pick);
-    g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    });
   }
 
   for (const c of campuses) {
     const active = STATE.filters.campus === c.name;
-    const g = Charts.el('g', { class: 'map-campus', 'tabindex': 0, role: 'button' }, svg);
-    g.setAttribute('aria-label', `${CAMPUS_SHORT(c.name)} campus. Click to filter to this campus area.`);
-    Charts.el('path', {
-      d: `M ${x(c.lon)} ${y(c.lat) - 9} L ${x(c.lon) + 8} ${y(c.lat) + 6} L ${x(c.lon) - 8} ${y(c.lat) + 6} Z`,
-      class: `map-marker${active ? ' is-active' : ''}${STATE.filters.campus && !active ? ' is-dim' : ''}`,
-    }, g);
-    Charts.text(g, x(c.lon), y(c.lat) - 13, CAMPUS_SHORT(c.name), { class: 'map-campus-label', 'text-anchor': 'middle' });
-    Charts.bindTip(g, Charts.tipHTML(CAMPUS_SHORT(c.name), [[ 'Campus landmark', `${c.lat.toFixed(3)}, ${c.lon.toFixed(3)}` ]]));
-    const pick = () => {
+    const dimmed = STATE.filters.campus && !active;
+    const icon = L.divIcon({
+      className: '',
+      html: `<div class="campus-pin${active ? ' is-active' : ''}${dimmed ? ' is-dim' : ''}"></div>`,
+      iconSize: [14, 14],
+      iconAnchor: [7, 7],
+    });
+    const marker = L.marker([c.lat, c.lon], { icon }).addTo(LEAFLET_LAYER);
+    marker.bindTooltip(
+      `<strong>${CAMPUS_SHORT(c.name)}</strong><br>Campus area`,
+      { direction: 'top', offset: [0, -8] },
+    );
+    marker.on('click', (e) => {
+      L.DomEvent.stopPropagation(e);
       STATE.filters.campus = active ? '' : c.name;
       STATE.filters.city = '';
       setControlsFromState();
       commit();
-    };
-    g.addEventListener('click', pick);
-    g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    });
   }
-
-  svg.addEventListener('click', (e) => {
-    if (e.target === svg || e.target.classList.contains('map-grid')) {
-      STATE.filters.campus = '';
-      STATE.filters.city = '';
-      setControlsFromState();
-      commit();
-    }
-  });
-
-  holder.appendChild(svg);
 }
 
 /* ---------------------------- comparison --------------------------- */
@@ -650,9 +683,13 @@ function renderDistribution(rows) {
 async function boot() {
   const loading = document.getElementById('loading');
   try {
-    const res = await fetch('data/derived/site_data.json');
+    const [res, statesRes] = await Promise.all([
+      fetch('data/derived/site_data.json'),
+      fetch('data/derived/us_states.json').catch(() => null),
+    ]);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     STATE.model = Analysis.prepare(await res.json());
+    if (statesRes && statesRes.ok) STATE.usStates = await statesRes.json();
   } catch (err) {
     console.error(err);
     loading.innerHTML = '<div class="loading-box"><p>Could not load the data file. Please reload the page.</p></div>';
